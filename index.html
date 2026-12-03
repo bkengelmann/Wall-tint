@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Wall Tint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: steady, practical, a tool you use mid-job.
+   IDEA: a paint-store fan deck laid next to your photo.
+   PICTURE: the room photo itself, recolored live.
+   COLOUR and TYPE: graphite + masking-tape yellow; Archivo like a paint-can label.
+   LAYOUT: title, photo, tools, chip deck, actions in one column. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f0,#141416);--panel:light-dark(#ffffff,#1e1f22);--ink:light-dark(#18181b,#f1f1ef);--mute:light-dark(#5d5d63,#a2a2a8);--line:light-dark(#d9d9d6,#313136);--tape:#f0c23a;--tapeInk:#1b1606}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:860px;margin:0 auto;padding:18px max(4vw,14px) 40px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:4px 0 14px;font-size:15px}
+.stage{position:relative;margin:0 auto;border-radius:10px;overflow:hidden;background:var(--panel);touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 1px 0 var(--line),0 8px 30px rgb(0 0 0/.18)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#out.cmp{clip-path:inset(0 0 0 var(--split,50%))}
+.bar{position:absolute;top:0;bottom:0;width:0;left:var(--split,50%);display:none}
+.stage.cmp .bar{display:block}
+.bar::before{content:"";position:absolute;top:0;bottom:0;left:-1.5px;width:3px;background:var(--tape)}
+.bar span{position:absolute;top:50%;left:-22px;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:var(--tape);color:var(--tapeInk);display:grid;place-items:center;font-weight:800;font-size:14px}
+.tag{position:absolute;top:8px;padding:2px 8px;border-radius:4px;background:rgb(0 0 0/.55);color:#fff;font-size:13px;display:none}
+.stage.cmp .tag{display:block}.tag.l{left:8px}.tag.r{right:8px}
+.empty{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;padding:20px}
+.status{min-height:22px;font-size:14px;color:var(--mute);margin:8px 2px 12px}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button,.btn{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go,.btn.go{background:var(--tape);color:var(--tapeInk);border-color:var(--tape)}
+button:disabled{opacity:.45}
+.grow{flex:1}
+label.sl{display:flex;align-items:center;gap:10px;flex:1;min-width:220px;font-size:14px;color:var(--mute)}
+label.sl input{flex:1;accent-color:var(--tape);height:44px}
+label.sl b{color:var(--ink);font-weight:600;width:2.5em;text-align:right}
+h2{font-size:20px;margin:22px 0 8px;font-weight:800}
+.cur{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.cur i{width:56px;height:56px;border-radius:8px;border:1px solid var(--line);flex:none}
+.cur b{display:block;font-size:18px}.cur small{color:var(--mute);font-size:14px}
+.deck{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 14px;scroll-snap-type:x proximity}
+.chip{flex:none;width:76px;padding:0;min-height:0;height:auto;flex-direction:column;align-items:stretch;border-radius:6px;overflow:hidden;scroll-snap-align:start;transition:transform .15s}
+.chip i{display:block;height:74px}
+.chip span{display:block;font-size:13px;font-weight:600;padding:4px 6px;text-align:left;line-height:1.2;background:var(--panel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip[aria-pressed=true]{transform:translateY(-5px);outline:3px solid var(--tape);outline-offset:1px;background:var(--panel);color:var(--ink)}
+.custom{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--panel)}
+input[type=text]{font:16px Archivo,system-ui,sans-serif;height:44px;width:8.5em;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-transform:uppercase}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.8);display:none;place-content:center;padding:16px;z-index:9;gap:10px;text-align:center;color:#fff}
+.modal.on{display:grid}.modal img{max-width:92vw;max-height:72vh;border-radius:6px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+@media(prefers-reduced-motion:reduce){.chip{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Wall Tint</h1>
+<p class="sub">Tap a wall, pick a paint, compare before and after.</p>
+
+<div class="stage" id="stage">
+  <canvas id="base"></canvas><canvas id="out"></canvas><canvas id="ov"></canvas>
+  <div class="bar" id="bar"><span>⇆</span></div>
+  <div class="tag l">Before</div><div class="tag r">After</div>
+  <div class="empty" id="empty"><b>Loading sample room…</b></div>
+</div>
+<div class="status" id="status">Sample room shown. Load your own photo below.</div>
+
+<div class="tools" role="group" aria-label="Tool">
+  <button id="t-fill" aria-pressed="true">Tap fill</button>
+  <button id="t-brush" aria-pressed="false">Brush</button>
+  <button id="t-erase" aria-pressed="false">Erase</button>
+  <button id="t-sample" aria-pressed="false">Sample</button>
+</div>
+<div class="row">
+  <label class="sl" id="tolBox">Spread <input id="tol" type="range" min="4" max="40" value="16"><b id="tolV">16</b></label>
+  <label class="sl" id="sizeBox" hidden>Brush size <input id="size" type="range" min="6" max="90" value="30"><b id="sizeV">30</b></label>
+</div>
+<div class="row">
+  <button id="undo" disabled>Undo</button>
+  <button id="clear">Clear wall</button>
+  <button id="cmp" aria-pressed="false">Compare</button>
+  <button id="sel" aria-pressed="false">Show selection</button>
+</div>
+
+<h2>Paint</h2>
+<div class="cur"><i id="curSw"></i><div><b id="curName">Slate Blue</b><small id="curHex">#6F8296</small></div></div>
+<div class="deck" id="deck"></div>
+<div class="custom">
+  <input type="color" id="pick" value="#6f8296" aria-label="Custom color">
+  <input type="text" id="hex" value="#6F8296" maxlength="7" aria-label="Hex code" inputmode="text" autocomplete="off" spellcheck="false">
+  <button id="hexGo">Use hex</button>
+</div>
+<div id="recentBox" hidden><h2>Recent</h2><div class="deck" id="recent"></div></div>
+<p class="note">Chip names are generic. Screen color is an approximation — check a real sample on the wall before buying gallons.</p>
+
+<div class="row" style="margin-top:18px">
+  <label class="btn go grow">Take or choose photo<input type="file" id="file" accept="image/*"></label>
+  <button id="save" class="grow">Save image</button>
+</div>
+</div>
+
+<div class="modal" id="modal"><img id="shot" alt="Recolored room"><div>Press and hold the image to save it.</div><button id="close" class="go" style="justify-self:center">Close</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),base=$('#base'),out=$('#out'),ov=$('#ov');
+const bc=base.getContext('2d'),oc=out.getContext('2d'),vc=ov.getContext('2d');
+const MAX=1600;
+let W=0,H=0,src=null,outImg=null,Ls,As,Bs,G,mask,undoStack=[],tool='fill',tol=16,size=30,showSel=false,cmp=false,split=.5;
+let tgt={L:0,a:0,b:0},hex='#6F8296',name='Slate Blue',ref={L:60,a:0,b:0};
+
+const PAINTS=[['Chalk','#F2F0EA'],['Linen','#E8E0D2'],['Greige','#CFC6B8'],['Fog','#C9CDCF'],['Blush','#E3C3BB'],['Ochre','#CC9B3D'],['Clay','#B9795B'],['Terracotta','#A65A3F'],['Sage','#A3AE95'],['Olive','#6E7357'],['Forest','#2F4A3A'],['Slate Blue','#6F8296'],['Harbor','#2F4A5E'],['Ink Navy','#23304A'],['Plum','#5A3D4F'],['Charcoal','#3B3C3E']];
+
+/* ---- color math ---- */
+const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=.04045?c/12.92:((c+.055)/1.055)**2.4}
+const g8=new Uint8Array(4096);for(let k=0;k<4096;k++){const v=k/4095;g8[k]=Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))}
+const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+const fi=t=>{const t3=t*t*t;return t3>.008856?t3:(t-16/116)/7.787};
+function toLab(r,g,b){const R=lin[r],G=lin[g],B=lin[b];const fx=f((R*.4124+G*.3576+B*.1805)/.95047),fy=f(R*.2126+G*.7152+B*.0722),fz=f((R*.0193+G*.1192+B*.9505)/1.08883);return[116*fy-16,500*(fx-fy),200*(fy-fz)]}
+const cl=(v,a,b)=>v<a?a:v>b?b:v;
+function gam(v){return g8[(cl(v,0,1)*4095)|0]}
+function fromLab(L,a,b,o,i){const fy=(L+16)/116,X=fi(a/500+fy)*.95047,Y=fi(fy),Z=fi(fy-b/200)*1.08883;
+  o[i]=gam(3.2406*X-1.5372*Y-.4986*Z);o[i+1]=gam(-.9689*X+1.8758*Y+.0415*Z);o[i+2]=gam(.0557*X-.204*Y+1.057*Z)}
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+
+/* ---- image load ---- */
+function useImage(img){
+  let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;const s=Math.min(1,MAX/Math.max(w,h));
+  W=Math.round(w*s);H=Math.round(h*s);
+  for(const c of [base,out,ov]){c.width=W;c.height=H}
+  bc.drawImage(img,0,0,W,H);src=bc.getImageData(0,0,W,H);outImg=new ImageData(new Uint8ClampedArray(src.data),W,H);
+  const n=W*H,d=src.data;Ls=new Float32Array(n);As=new Float32Array(n);Bs=new Float32Array(n);
+  for(let i=0,j=0;i<n;i++,j+=4){const l=toLab(d[j],d[j+1],d[j+2]);Ls[i]=l[0];As[i]=l[1];Bs[i]=l[2]}
+  G=new Float32Array(n);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let t=0;
+    for(const C of [Ls,As,Bs]){const gx=C[i-W+1]+2*C[i+1]+C[i+W+1]-C[i-W-1]-2*C[i-1]-C[i+W-1],gy=C[i+W-1]+2*C[i+W]+C[i+W+1]-C[i-W-1]-2*C[i-W]-C[i-W+1];t+=gx*gx+gy*gy}
+    G[i]=Math.sqrt(t)}
+  for(let x=0;x<W;x++){G[x]=G[x+W];G[(H-1)*W+x]=G[(H-2)*W+x]}for(let y=0;y<H;y++){G[y*W]=G[y*W+1];G[y*W+W-1]=G[y*W+W-2]}
+  mask=new Uint8Array(n);undoStack=[];$('#undo').disabled=true;
+  $('#empty').hidden=true;fit();oc.putImageData(outImg,0,0);drawSel();
+}
+function fit(){if(!W)return;const ps=getComputedStyle(stage.parentElement),mw=stage.parentElement.clientWidth-parseFloat(ps.paddingLeft)-parseFloat(ps.paddingRight),mh=Math.max(260,innerHeight*.62);const s=Math.min(mw/W,mh/H);stage.style.width=Math.round(W*s)+'px';stage.style.height=Math.round(H*s)+'px'}
+const ro=new ResizeObserver(fit);ro.observe(document.body);
+
+/* ---- render ---- */
+function computeRef(){let sL=0,sa=0,sb=0,sw=0;for(let i=0;i<mask.length;i++){const m=mask[i];if(m>127){sL+=Ls[i];sa+=As[i];sb+=Bs[i];sw++}}
+  ref=sw?{L:sL/sw,a:sa/sw,b:sb/sw}:{L:60,a:0,b:0};return sw}
+function render(x0=0,y0=0,x1=W,y1=H){
+  x0=cl(x0|0,0,W);y0=cl(y0|0,0,H);x1=cl(Math.ceil(x1),0,W);y1=cl(Math.ceil(y1),0,H);if(x1<=x0||y1<=y0)return;
+  const s=cl(Math.sqrt((tgt.L+8)/(ref.L+8)),.45,1.4),d=src.data,o=outImg.data,tmp=[0,0,0,0];
+  for(let y=y0;y<y1;y++){for(let x=x0;x<x1;x++){const i=y*W+x,j=i*4,m=mask[i];
+    if(!m){o[j]=d[j];o[j+1]=d[j+1];o[j+2]=d[j+2];continue}
+    const L=cl(tgt.L+(Ls[i]-ref.L)*s,0,100),cf=cl((L+5)/(tgt.L+5),.35,1.15);
+    fromLab(L,tgt.a*cf+(As[i]-ref.a)*.3,tgt.b*cf+(Bs[i]-ref.b)*.3,tmp,0);
+    const k=m/255;o[j]=d[j]+(tmp[0]-d[j])*k;o[j+1]=d[j+1]+(tmp[1]-d[j+1])*k;o[j+2]=d[j+2]+(tmp[2]-d[j+2])*k}}
+  oc.putImageData(outImg,0,0,x0,y0,x1-x0,y1-y0);
+}
+function drawSel(){vc.clearRect(0,0,W,H);if(!showSel||!mask)return;const im=vc.createImageData(W,H),p=im.data;
+  for(let i=0;i<mask.length;i++){const m=mask[i];if(m){const j=i*4;p[j]=240;p[j+1]=194;p[j+2]=58;p[j+3]=m*.5}}vc.putImageData(im,0,0)}
+function full(){const n=computeRef();render();drawSel();
+  setStatus(n?`Wall selected · ${Math.round(n/mask.length*100)}% of photo`:'Nothing selected. Tap a wall with Tap fill.')}
+function setStatus(t){$('#status').textContent=t}
+
+/* ---- edits ---- */
+function pushUndo(){undoStack.push(mask.slice());if(undoStack.length>15)undoStack.shift();$('#undo').disabled=false}
+function fill(sx,sy){
+  pushUndo();const n=W*H,seed=sy*W+sx,L0=Ls[seed],a0=As[seed],b0=Bs[seed],t2=tol*tol,gmax=tol*1.6;
+  const seen=new Uint8Array(n),st=new Int32Array(n);let sp=0,cnt=0,minx=sx,maxx=sx,miny=sy,maxy=sy;st[sp++]=seed;seen[seed]=1;
+  const dd=(i,L,a,b,w)=>{const dl=(Ls[i]-L)*w,da=As[i]-a,db=Bs[i]-b;return dl*dl+da*da+db*db};
+  while(sp){const i=st[--sp];mask[i]=255;cnt++;const x=i%W,y=(i/W)|0;
+    if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y;
+    const L=Ls[i],a=As[i],b=Bs[i];
+    for(const nb of [x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1]){
+      if(nb<0||seen[nb])continue;if(G[nb]<gmax&&dd(nb,L0,a0,b0,.5)<t2){seen[nb]=1;st[sp++]=nb}}}
+  // close small holes, then soften the edge
+  const X0=Math.max(1,minx-2),X1=Math.min(W-2,maxx+2),Y0=Math.max(1,miny-2),Y1=Math.min(H-2,maxy+2);
+  for(let pass=0;pass<2;pass++)for(let y=Y0;y<=Y1;y++)for(let x=X0;x<=X1;x++){const i=y*W+x;if(mask[i]===255)continue;
+    const c=(mask[i-1]===255)+(mask[i+1]===255)+(mask[i-W]===255)+(mask[i+W]===255);if(c>=3)mask[i]=255}
+  for(let y=Y0;y<=Y1;y++)for(let x=X0;x<=X1;x++){const i=y*W+x;if(mask[i])continue;
+    if(mask[i-1]===255||mask[i+1]===255||mask[i-W]===255||mask[i+W]===255)mask[i]=110}
+  full();return cnt;
+}
+function dab(cx,cy,r,erase){const r2=r*r,inner=r*.7;
+  for(let y=Math.max(0,cy-r|0);y<=Math.min(H-1,cy+r);y++)for(let x=Math.max(0,cx-r|0);x<=Math.min(W-1,cx+r);x++){
+    const dx=x-cx,dy=y-cy,q=dx*dx+dy*dy;if(q>r2)continue;const dd=Math.sqrt(q),v=dd<inner?255:255*(1-(dd-inner)/(r-inner)),i=y*W+x;
+    mask[i]=erase?Math.min(mask[i],255-v):Math.max(mask[i],v)}}
+
+/* ---- pointer ---- */
+let drag=null;
+function pt(e){const r=out.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height,sx:e.clientX,sy:e.clientY,k:W/r.width}}
+function setSplit(e){const r=stage.getBoundingClientRect();split=cl((e.clientX-r.left)/r.width,0,1);stage.style.setProperty('--split',split*100+'%')}
+stage.addEventListener('pointerdown',e=>{if(!src)return;stage.setPointerCapture(e.pointerId);const p=pt(e);
+  if(cmp){setSplit(e);drag={cmp:1};return}
+  drag={p,last:p};
+  if(tool==='brush'||tool==='erase'){pushUndo();const r=size/2*p.k;dab(p.x,p.y,r,tool==='erase');render(p.x-r,p.y-r,p.x+r+1,p.y+r+1)}});
+stage.addEventListener('pointermove',e=>{if(!drag)return;if(drag.cmp){setSplit(e);return}
+  if(tool!=='brush'&&tool!=='erase')return;const p=pt(e),l=drag.last,r=size/2*p.k,dist=Math.hypot(p.x-l.x,p.y-l.y),steps=Math.max(1,Math.ceil(dist/(r/3)));
+  for(let s=1;s<=steps;s++)dab(l.x+(p.x-l.x)*s/steps,l.y+(p.y-l.y)*s/steps,r,tool==='erase');
+  render(Math.min(p.x,l.x)-r,Math.min(p.y,l.y)-r,Math.max(p.x,l.x)+r+1,Math.max(p.y,l.y)+r+1);drag.last=p});
+function endDrag(e){if(!drag)return;const d=drag;drag=null;if(d.cmp)return;const p=pt(e),moved=Math.hypot(p.sx-d.p.sx,p.sy-d.p.sy);
+  const x=cl(Math.floor(d.p.x),0,W-1),y=cl(Math.floor(d.p.y),0,H-1);
+  if(tool==='fill'&&moved<10){fill(x,y)}
+  else if(tool==='sample'&&moved<10){const j=(y*W+x)*4,c=src.data;setColor('#'+[c[j],c[j+1],c[j+2]].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase(),'Sampled color')}
+  else if(tool==='brush'||tool==='erase')full()}
+stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',e=>{drag=null;if(src)full()});
+
+/* ---- controls ---- */
+function setTool(t){tool=t;for(const k of ['fill','brush','erase','sample'])$('#t-'+k).setAttribute('aria-pressed',k===t);
+  $('#tolBox').hidden=t!=='fill';$('#sizeBox').hidden=!(t==='brush'||t==='erase');
+  setStatus({fill:'Tap a wall to add it. Tap again to add more area.',brush:'Paint to add wall the fill missed.',erase:'Paint over trim or furniture to remove it.',sample:'Tap anything in the photo to borrow its color.'}[t])}
+for(const k of ['fill','brush','erase','sample'])$('#t-'+k).onclick=()=>setTool(k);
+$('#tol').oninput=e=>{tol=+e.target.value;$('#tolV').textContent=tol};
+$('#size').oninput=e=>{size=+e.target.value;$('#sizeV').textContent=size};
+$('#undo').onclick=()=>{if(!undoStack.length)return;mask=undoStack.pop();$('#undo').disabled=!undoStack.length;full()};
+$('#clear').onclick=()=>{if(!src)return;pushUndo();mask.fill(0);full()};
+$('#cmp').onclick=()=>{cmp=!cmp;$('#cmp').setAttribute('aria-pressed',cmp);stage.classList.toggle('cmp',cmp);out.classList.toggle('cmp',cmp);
+  setStatus(cmp?'Drag across the photo to compare. Tap Compare again to keep editing.':'Editing.')};
+$('#sel').onclick=()=>{showSel=!showSel;$('#sel').setAttribute('aria-pressed',showSel);drawSel()};
+
+function load(key,def){try{return JSON.parse(localStorage.getItem(key))??def}catch{return def}}
+function store(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch{}}
+let recent=load('wt-recent',[]);
+const chipHTML=(n,h)=>`<button class="chip" data-hex="${h}" data-name="${n}" aria-pressed="${h===hex}"><i style="background:${h}"></i><span>${n}</span></button>`;
+function drawDecks(){$('#deck').innerHTML=PAINTS.map(([n,h])=>chipHTML(n,h)).join('');
+  $('#recentBox').hidden=!recent.length;$('#recent').innerHTML=recent.map(([n,h])=>chipHTML(n,h)).join('')}
+function setColor(h,n){h=h.toUpperCase();hex=h;name=n;const [r,g,b]=hexRgb(h);const l=toLab(r,g,b);tgt={L:l[0],a:l[1],b:l[2]};
+  $('#curSw').style.background=h;$('#curName').textContent=n;$('#curHex').textContent=h;$('#pick').value=h.toLowerCase();$('#hex').value=h;
+  if(!PAINTS.some(p=>p[1]===h)){recent=[[n,h],...recent.filter(p=>p[1]!==h)].slice(0,8);store('wt-recent',recent)}
+  drawDecks();if(src)render()}
+document.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)setColor(c.dataset.hex,c.dataset.name)});
+$('#pick').oninput=e=>setColor(e.target.value,'Custom color');
+$('#hexGo').onclick=()=>{let v=$('#hex').value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9a-f]{6}$/i.test(v))setColor(v,'Custom color');else setStatus('Hex needs 6 digits, like #6F8296.')};
+$('#hex').onkeydown=e=>{if(e.key==='Enter')$('#hexGo').click()};
+
+$('#file').onchange=e=>{const fl=e.target.files[0];if(!fl)return;const url=URL.createObjectURL(fl),img=new Image();
+  img.onload=()=>{useImage(img);URL.revokeObjectURL(url);setTool('fill');setStatus('Photo loaded. Tap a wall.')};
+  img.onerror=()=>setStatus('That file could not be opened as an image.');img.src=url;e.target.value=''};
+
+/* ---- save ---- */
+let dl=null;window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{});
+function showShot(blob){$('#shot').src=URL.createObjectURL(blob);$('#modal').classList.add('on')}
+$('#close').onclick=()=>$('#modal').classList.remove('on');
+$('#save').onclick=()=>{if(!src)return;out.toBlob(async blob=>{
+  if(!dl){showShot(blob);return}
+  try{await dl.save({filename:`wall-tint-${hex.slice(1)}.jpg`,data:blob});setStatus('Saved.')}
+  catch(err){if(err?.code==='declined')setStatus('Save cancelled.');else showShot(blob)}},'image/jpeg',.92)};
+
+/* ---- sample room ---- */
+function sampleRoom(){const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');
+  let gr=g.createLinearGradient(0,0,1200,0);gr.addColorStop(0,'#e4d6bd');gr.addColorStop(.55,'#d3c3a6');gr.addColorStop(1,'#b3a284');g.fillStyle=gr;g.fillRect(0,0,1200,700);
+  gr=g.createLinearGradient(0,0,0,700);gr.addColorStop(0,'rgba(0,0,0,.08)');gr.addColorStop(.3,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,1200,700);
+  g.fillStyle='#f4f2ee';g.fillRect(0,0,1200,26);g.fillStyle='#e3e0da';g.fillRect(0,26,1200,6);
+  g.fillStyle='#f5f3ef';g.fillRect(110,130,300,370);g.fillStyle='#a9c6dc';g.fillRect(126,146,268,338);g.fillStyle='#c9dbe7';g.fillRect(126,146,268,140);
+  g.fillStyle='#f5f3ef';g.fillRect(254,146,12,338);g.fillRect(126,308,268,12);g.fillRect(96,496,328,16);
+  g.fillStyle='#f4f2ee';g.fillRect(0,662,1200,40);g.fillStyle='#d8d4cc';g.fillRect(0,700,1200,4);
+  for(let i=0;i<9;i++){g.fillStyle=i%2?'#8a6343':'#7d5838';g.fillRect(0,704+i*22,1200,22);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,704+i*22,1200,1)}
+  const sh=g.createRadialGradient(840,640,40,840,640,330);sh.addColorStop(0,'rgba(40,30,20,.35)');sh.addColorStop(1,'rgba(40,30,20,0)');g.fillStyle=sh;g.fillRect(480,330,720,332);
+  g.fillStyle='#3e4144';g.beginPath();g.roundRect(560,470,560,200,26);g.fill();g.fillStyle='#4a4e52';g.beginPath();g.roundRect(590,420,500,120,22);g.fill();
+  g.fillStyle='#55595e';for(const x of [600,840]){g.beginPath();g.roundRect(x,540,240,70,14);g.fill()}
+  g.fillStyle='#2b2b2b';g.fillRect(600,670,14,40);g.fillRect(1066,670,14,40);
+  g.fillStyle='#b78a3e';g.beginPath();g.roundRect(700,250,280,140,6);g.fill();g.fillStyle='#e7dfcf';g.fillRect(716,266,248,108);
+  g.fillStyle='#7d8f80';g.beginPath();g.moveTo(716,374);g.lineTo(800,300);g.lineTo(860,350);g.lineTo(910,320);g.lineTo(964,374);g.fill();
+  const d=g.getImageData(0,0,1200,660),p=d.data;for(let i=0;i<p.length;i+=4){const n=(Math.random()-.5)*7;p[i]+=n;p[i+1]+=n;p[i+2]+=n}g.putImageData(d,0,0);
+  useImage(c);setColor(hex,name);fill(500,90);fill(1150,300);undoStack=[];$('#undo').disabled=true;
+  setStatus('Sample room. Load your own photo below, then tap a wall.')}
+drawDecks();setColor('#6F8296','Slate Blue');sampleRoom();
+}
+</script>
+</body>
+</html>
