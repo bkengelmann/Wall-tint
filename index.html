@@ -13,6 +13,7 @@
    COLOUR and TYPE: graphite + masking-tape yellow; Archivo like a paint-can label.
    LAYOUT: title, photo, tools, chip deck, actions in one column. */
 :root{color-scheme:light dark;--bg:light-dark(#f2f2f0,#141416);--panel:light-dark(#ffffff,#1e1f22);--ink:light-dark(#18181b,#f1f1ef);--mute:light-dark(#5d5d63,#a2a2a8);--line:light-dark(#d9d9d6,#313136);--tape:#f0c23a;--tapeInk:#1b1606}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#f2f2f0;--panel:#fff;--ink:#18181b;--mute:#5d5d63;--line:#d9d9d6}@media(prefers-color-scheme:dark){:root{--bg:#141416;--panel:#1e1f22;--ink:#f1f1ef;--mute:#a2a2a8;--line:#313136}}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -104,7 +105,8 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 <p class="note">Chip names are generic. Screen color is an approximation — check a real sample on the wall before buying gallons.</p>
 
 <div class="row" style="margin-top:18px">
-  <label class="btn go grow">Take or choose photo<input type="file" id="file" accept="image/*"></label>
+  <label class="btn go grow">Take photo<input type="file" id="cam" accept="image/*" capture="environment"></label>
+  <label class="btn grow">Choose photo<input type="file" id="file" accept="image/*"></label>
   <button id="save" class="grow">Save image</button>
 </div>
 </div>
@@ -242,9 +244,20 @@ $('#pick').oninput=e=>setColor(e.target.value,'Custom color');
 $('#hexGo').onclick=()=>{let v=$('#hex').value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9a-f]{6}$/i.test(v))setColor(v,'Custom color');else setStatus('Hex needs 6 digits, like #6F8296.')};
 $('#hex').onkeydown=e=>{if(e.key==='Enter')$('#hexGo').click()};
 
-$('#file').onchange=e=>{const fl=e.target.files[0];if(!fl)return;const url=URL.createObjectURL(fl),img=new Image();
-  img.onload=()=>{useImage(img);URL.revokeObjectURL(url);setTool('fill');setStatus('Photo loaded. Tap a wall.')};
-  img.onerror=()=>setStatus('That file could not be opened as an image.');img.src=url;e.target.value=''};
+function ss(k,v){try{v===undefined?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch{}}
+function sg(k){try{return sessionStorage.getItem(k)}catch{return null}}
+function loadFile(fl){
+  if(!fl)return;const mb=(fl.size/1048576).toFixed(1),kind=fl.type||'unknown type';
+  setStatus(`Loading photo (${mb} MB)…`);const url=URL.createObjectURL(fl),img=new Image();
+  img.onload=()=>{try{if(!img.naturalWidth)throw new Error('empty image');useImage(img);setTool('fill');setStatus('Photo loaded. Tap a wall.')}
+    catch(err){setStatus(`Couldn't process that photo (${kind}, ${mb} MB): ${err.message||err}. Try a screenshot of it, or a smaller photo.`)}
+    URL.revokeObjectURL(url)};
+  img.onerror=()=>{URL.revokeObjectURL(url);setStatus(`This browser couldn't open that photo (${kind}, ${mb} MB). Try a screenshot of it, or open the page in Safari or Chrome.`)};
+  img.src=url}
+$('#cam').onclick=()=>ss('wt-cam','1');
+$('#cam').onchange=e=>{ss('wt-cam');loadFile(e.target.files[0]);e.target.value=''};
+$('#file').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+addEventListener('error',e=>setStatus('Something went wrong: '+(e.message||'unknown error')+'. Screenshot this and send it to Brian.'));
 
 /* ---- save ---- */
 let dl=null;window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{});
@@ -273,7 +286,9 @@ function sampleRoom(){const c=document.createElement('canvas');c.width=1200;c.he
   const d=g.getImageData(0,0,1200,660),p=d.data;for(let i=0;i<p.length;i+=4){const n=(Math.random()-.5)*7;p[i]+=n;p[i+1]+=n;p[i+2]+=n}g.putImageData(d,0,0);
   useImage(c);setColor(hex,name);fill(500,90);fill(1150,300);undoStack=[];$('#undo').disabled=true;
   setStatus('Sample room. Load your own photo below, then tap a wall.')}
-drawDecks();setColor('#6F8296','Slate Blue');sampleRoom();
+const RR=CanvasRenderingContext2D.prototype;if(!RR.roundRect)RR.roundRect=function(x,y,w,h,r){r=Math.min(r,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
+drawDecks();setColor('#6F8296','Slate Blue');try{sampleRoom()}catch(err){$('#empty').innerHTML='<b>Take or choose a photo to start.</b>'}
+if(sg('wt-cam')){ss('wt-cam');setStatus('The page restarted while the camera was open (your phone ran low on memory). Take the picture with your camera app first, then use Choose photo.')}
 }
 </script>
 </body>
