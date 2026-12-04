@@ -118,7 +118,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 
 <script>
 window.wtErr=function(m){var s=document.getElementById('status');if(s)s.textContent='Something went wrong: '+(m||'unknown error')+'. Screenshot this and send it to Brian.'};
-window.addEventListener('error',function(e){window.wtErr(e.message)});
+window.addEventListener('error',function(e){if(/ResizeObserver loop/.test(e.message||''))return;window.wtErr(e.message)});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.wtErr(r&&r.message||String(r))});
 </script>
 <script>
@@ -175,7 +175,8 @@ async function useImage(img,label){
   stage.classList.remove('pending');$('#empty').hidden=true;fit();oc.putImageData(outImg,0,0);drawSel();return true;
 }
 function fit(){if(!W)return;const ps=getComputedStyle(stage.parentElement),mw=stage.parentElement.clientWidth-parseFloat(ps.paddingLeft)-parseFloat(ps.paddingRight),mh=Math.max(260,innerHeight*.62);const s=Math.min(mw/W,mh/H);stage.style.width=Math.round(W*s)+'px';stage.style.height=Math.round(H*s)+'px'}
-const ro=new ResizeObserver(fit);ro.observe(document.body);
+let lastBW=-1;const refit=()=>{const w=document.body.clientWidth;if(w!==lastBW){lastBW=w;requestAnimationFrame(fit)}};
+if(window.ResizeObserver)new ResizeObserver(refit).observe(document.body);addEventListener('resize',()=>{lastBW=-1;refit()});
 
 /* ---- render ---- */
 function computeRef(){let sL=0,sa=0,sb=0,sw=0;for(let i=0;i<mask.length;i++){const m=mask[i];if(m>127){sL+=Ls[i];sa+=As[i];sb+=Bs[i];sw++}}
