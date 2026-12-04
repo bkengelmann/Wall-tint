@@ -122,7 +122,11 @@ window.addEventListener('error',function(e){if(/ResizeObserver loop/.test(e.mess
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.wtErr(r&&r.message||String(r))});
 </script>
 <script>
-{
+(function(){
+"use strict";
+// Wrapped in a function, not a bare { } block: older iPhone Safari loses track of
+// variables like W when functions are declared inside a block.
+
 const $=s=>document.querySelector(s);
 const stage=$('#stage'),base=$('#base'),out=$('#out'),ov=$('#ov');
 const bc=base.getContext('2d'),oc=out.getContext('2d'),vc=ov.getContext('2d');
@@ -313,7 +317,7 @@ const camMsg=sg('wt-cam')?'The page restarted while the camera was open (your ph
 drawDecks();setColor('#6F8296','Slate Blue');setStatus(camMsg||'Loading sample room…');
 const noSample=err=>{$('#empty').innerHTML='<b>Take or choose a photo to start.</b>';setStatus(camMsg||'Take or choose a photo to start.'+(err?' (Sample room failed: '+(err.message||err)+')':''))};
 requestAnimationFrame(()=>setTimeout(()=>{if(src)return;try{sampleRoom().catch(noSample)}catch(err){noSample(err)}},0));
-}
+})();
 </script>
 </body>
 </html>
