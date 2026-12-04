@@ -18,11 +18,12 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{touch-action:manipulation}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:860px;margin:0 auto;padding:18px max(4vw,14px) 40px}
 h1{font-size:34px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
 .sub{color:var(--mute);margin:4px 0 14px;font-size:15px}
 .stage{position:relative;margin:0 auto;border-radius:10px;overflow:hidden;background:var(--panel);touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 1px 0 var(--line),0 8px 30px rgb(0 0 0/.18)}
+.stage.pending{width:100%;min-height:220px;aspect-ratio:4/3}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #out.cmp{clip-path:inset(0 0 0 var(--split,50%))}
 .bar{position:absolute;top:0;bottom:0;width:0;left:var(--split,50%);display:none}
@@ -57,6 +58,7 @@ h2{font-size:20px;margin:22px 0 8px;font-weight:800}
 input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--panel)}
 input[type=text]{font:16px Archivo,system-ui,sans-serif;height:44px;width:8.5em;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-transform:uppercase}
 .note{font-size:13px;color:var(--mute);margin-top:6px}
+.nojs{background:var(--tape);color:var(--tapeInk);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-weight:600}
 .modal{position:fixed;inset:0;background:rgb(0 0 0/.8);display:none;place-content:center;padding:16px;z-index:9;gap:10px;text-align:center;color:#fff}
 .modal.on{display:grid}.modal img{max-width:92vw;max-height:72vh;border-radius:6px}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
@@ -68,13 +70,14 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 <h1>Wall Tint</h1>
 <p class="sub">Tap a wall, pick a paint, compare before and after.</p>
 
-<div class="stage" id="stage">
+<noscript><p class="nojs">Wall Tint needs JavaScript. On iPhone: Settings, Safari, Advanced, turn JavaScript on, then reload.</p></noscript>
+<div class="stage pending" id="stage">
   <canvas id="base"></canvas><canvas id="out"></canvas><canvas id="ov"></canvas>
   <div class="bar" id="bar"><span>⇆</span></div>
   <div class="tag l">Before</div><div class="tag r">After</div>
   <div class="empty" id="empty"><b>Loading sample room…</b></div>
 </div>
-<div class="status" id="status">Sample room shown. Load your own photo below.</div>
+<div class="status" id="status">Loading…</div>
 
 <div class="tools" role="group" aria-label="Tool">
   <button id="t-fill" aria-pressed="true">Tap fill</button>
@@ -114,6 +117,11 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 <div class="modal" id="modal"><img id="shot" alt="Recolored room"><div>Press and hold the image to save it.</div><button id="close" class="go" style="justify-self:center">Close</button></div>
 
 <script>
+window.wtErr=function(m){var s=document.getElementById('status');if(s)s.textContent='Something went wrong: '+(m||'unknown error')+'. Screenshot this and send it to Brian.'};
+window.addEventListener('error',function(e){window.wtErr(e.message)});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.wtErr(r&&r.message||String(r))});
+</script>
+<script>
 {
 const $=s=>document.querySelector(s);
 const stage=$('#stage'),base=$('#base'),out=$('#out'),ov=$('#ov');
@@ -137,19 +145,34 @@ function fromLab(L,a,b,o,i){const fy=(L+16)/116,X=fi(a/500+fy)*.95047,Y=fi(fy),Z
 const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 
 /* ---- image load ---- */
-function useImage(img){
-  let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;const s=Math.min(1,MAX/Math.max(w,h));
-  W=Math.round(w*s);H=Math.round(h*s);
-  for(const c of [base,out,ov]){c.width=W;c.height=H}
-  bc.drawImage(img,0,0,W,H);src=bc.getImageData(0,0,W,H);outImg=new ImageData(new Uint8ClampedArray(src.data),W,H);
-  const n=W*H,d=src.data;Ls=new Float32Array(n);As=new Float32Array(n);Bs=new Float32Array(n);
-  for(let i=0,j=0;i<n;i++,j+=4){const l=toLab(d[j],d[j+1],d[j+2]);Ls[i]=l[0];As[i]=l[1];Bs[i]=l[2]}
-  G=new Float32Array(n);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let t=0;
-    for(const C of [Ls,As,Bs]){const gx=C[i-W+1]+2*C[i+1]+C[i+W+1]-C[i-W-1]-2*C[i-1]-C[i+W-1],gy=C[i+W-1]+2*C[i+W]+C[i+W+1]-C[i-W-1]-2*C[i-W]-C[i-W+1];t+=gx*gx+gy*gy}
-    G[i]=Math.sqrt(t)}
-  for(let x=0;x<W;x++){G[x]=G[x+W];G[(H-1)*W+x]=G[(H-2)*W+x]}for(let y=0;y<H;y++){G[y*W]=G[y*W+1];G[y*W+W-1]=G[y*W+W-2]}
-  mask=new Uint8Array(n);undoStack=[];$('#undo').disabled=true;
-  $('#empty').hidden=true;fit();oc.putImageData(outImg,0,0);drawSel();
+/* Heavy per-pixel work runs in slices so the page stays drawn and responsive on older, slower phones. */
+let loadTok=0;
+const pause=()=>new Promise(r=>setTimeout(r,0));
+async function useImage(img,label){
+  const tok=++loadTok;
+  const w0=img.naturalWidth||img.width,h0=img.naturalHeight||img.height;if(!w0||!h0)throw new Error('empty image');
+  const s=Math.min(1,MAX/Math.max(w0,h0)),w=Math.max(1,Math.round(w0*s)),h=Math.max(1,Math.round(h0*s)),n=w*h;
+  const tc=document.createElement('canvas');tc.width=w;tc.height=h;const tx=tc.getContext('2d');
+  if(!tx)throw new Error('this phone is out of graphics memory');
+  tx.drawImage(img,0,0,w,h);const sd=tx.getImageData(0,0,w,h);tc.width=tc.height=1;
+  const d=sd.data,L=new Float32Array(n),A=new Float32Array(n),B=new Float32Array(n),Gr=new Float32Array(n);
+  let t0=Date.now();
+  const step=async(y,base)=>{if(Date.now()-t0<40)return true;if(label)setStatus(`${label} ${Math.round(base+y/h*50)}%`);await pause();t0=Date.now();return tok===loadTok};
+  for(let y=0;y<h;y++){
+    for(let x=0,i=y*w,j=i*4;x<w;x++,i++,j+=4){const R=lin[d[j]],Gc=lin[d[j+1]],Bc=lin[d[j+2]];
+      const fx=f((R*.4124+Gc*.3576+Bc*.1805)/.95047),fy=f(R*.2126+Gc*.7152+Bc*.0722),fz=f((R*.0193+Gc*.1192+Bc*.9505)/1.08883);
+      L[i]=116*fy-16;A[i]=500*(fx-fy);B[i]=200*(fy-fz)}
+    if(!await step(y,0))return false}
+  const sob=(C,i)=>{const gx=C[i-w+1]+2*C[i+1]+C[i+w+1]-C[i-w-1]-2*C[i-1]-C[i+w-1],gy=C[i+w-1]+2*C[i+w]+C[i+w+1]-C[i-w-1]-2*C[i-w]-C[i-w+1];return gx*gx+gy*gy};
+  for(let y=1;y<h-1;y++){for(let x=1,i=y*w+1;x<w-1;x++,i++)Gr[i]=Math.sqrt(sob(L,i)+sob(A,i)+sob(B,i));
+    if(!await step(y,50))return false}
+  if(h>2)for(let x=0;x<w;x++){Gr[x]=Gr[x+w];Gr[(h-1)*w+x]=Gr[(h-2)*w+x]}
+  if(w>2)for(let y=0;y<h;y++){Gr[y*w]=Gr[y*w+1];Gr[y*w+w-1]=Gr[y*w+w-2]}
+  if(tok!==loadTok)return false;
+  W=w;H=h;for(const c of [base,out,ov]){c.width=W;c.height=H}
+  bc.putImageData(sd,0,0);src=sd;outImg=new ImageData(new Uint8ClampedArray(d),W,H);
+  Ls=L;As=A;Bs=B;G=Gr;mask=new Uint8Array(n);undoStack=[];$('#undo').disabled=true;
+  stage.classList.remove('pending');$('#empty').hidden=true;fit();oc.putImageData(outImg,0,0);drawSel();return true;
 }
 function fit(){if(!W)return;const ps=getComputedStyle(stage.parentElement),mw=stage.parentElement.clientWidth-parseFloat(ps.paddingLeft)-parseFloat(ps.paddingRight),mh=Math.max(260,innerHeight*.62);const s=Math.min(mw/W,mh/H);stage.style.width=Math.round(W*s)+'px';stage.style.height=Math.round(H*s)+'px'}
 const ro=new ResizeObserver(fit);ro.observe(document.body);
@@ -178,12 +201,10 @@ function pushUndo(){undoStack.push(mask.slice());if(undoStack.length>15)undoStac
 function fill(sx,sy){
   pushUndo();const n=W*H,seed=sy*W+sx,L0=Ls[seed],a0=As[seed],b0=Bs[seed],t2=tol*tol,gmax=tol*1.6;
   const seen=new Uint8Array(n),st=new Int32Array(n);let sp=0,cnt=0,minx=sx,maxx=sx,miny=sy,maxy=sy;st[sp++]=seed;seen[seed]=1;
-  const dd=(i,L,a,b,w)=>{const dl=(Ls[i]-L)*w,da=As[i]-a,db=Bs[i]-b;return dl*dl+da*da+db*db};
+  const tryN=nb=>{if(seen[nb])return;if(G[nb]<gmax){const dl=(Ls[nb]-L0)*.5,da=As[nb]-a0,db=Bs[nb]-b0;if(dl*dl+da*da+db*db<t2){seen[nb]=1;st[sp++]=nb}}};
   while(sp){const i=st[--sp];mask[i]=255;cnt++;const x=i%W,y=(i/W)|0;
     if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y;
-    const L=Ls[i],a=As[i],b=Bs[i];
-    for(const nb of [x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1]){
-      if(nb<0||seen[nb])continue;if(G[nb]<gmax&&dd(nb,L0,a0,b0,.5)<t2){seen[nb]=1;st[sp++]=nb}}}
+    if(x>0)tryN(i-1);if(x<W-1)tryN(i+1);if(y>0)tryN(i-W);if(y<H-1)tryN(i+W)}
   // close small holes, then soften the edge
   const X0=Math.max(1,minx-2),X1=Math.min(W-2,maxx+2),Y0=Math.max(1,miny-2),Y1=Math.min(H-2,maxy+2);
   for(let pass=0;pass<2;pass++)for(let y=Y0;y<=Y1;y++)for(let x=X0;x<=X1;x++){const i=y*W+x;if(mask[i]===255)continue;
@@ -249,15 +270,15 @@ function sg(k){try{return sessionStorage.getItem(k)}catch{return null}}
 function loadFile(fl){
   if(!fl)return;const mb=(fl.size/1048576).toFixed(1),kind=fl.type||'unknown type';
   setStatus(`Loading photo (${mb} MB)…`);const url=URL.createObjectURL(fl),img=new Image();
-  img.onload=()=>{try{if(!img.naturalWidth)throw new Error('empty image');useImage(img);setTool('fill');setStatus('Photo loaded. Tap a wall.')}
-    catch(err){setStatus(`Couldn't process that photo (${kind}, ${mb} MB): ${err.message||err}. Try a screenshot of it, or a smaller photo.`)}
-    URL.revokeObjectURL(url)};
+  img.onload=()=>{let p;try{p=useImage(img,'Preparing photo…')}catch(err){p=Promise.reject(err)}
+    p.then(ok=>{if(ok){setTool('fill');setStatus('Photo loaded. Tap a wall.')}},
+      err=>setStatus(`Couldn't process that photo (${kind}, ${mb} MB): ${err&&err.message||err}. Try a screenshot of it, or a smaller photo.`))
+    .then(()=>URL.revokeObjectURL(url))};
   img.onerror=()=>{URL.revokeObjectURL(url);setStatus(`This browser couldn't open that photo (${kind}, ${mb} MB). Try a screenshot of it, or open the page in Safari or Chrome.`)};
   img.src=url}
 $('#cam').onclick=()=>ss('wt-cam','1');
 $('#cam').onchange=e=>{ss('wt-cam');loadFile(e.target.files[0]);e.target.value=''};
 $('#file').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
-addEventListener('error',e=>setStatus('Something went wrong: '+(e.message||'unknown error')+'. Screenshot this and send it to Brian.'));
 
 /* ---- save ---- */
 let dl=null;window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{});
@@ -269,7 +290,7 @@ $('#save').onclick=()=>{if(!src)return;out.toBlob(async blob=>{
   catch(err){if(err?.code==='declined')setStatus('Save cancelled.');else showShot(blob)}},'image/jpeg',.92)};
 
 /* ---- sample room ---- */
-function sampleRoom(){const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');
+async function sampleRoom(){const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');
   let gr=g.createLinearGradient(0,0,1200,0);gr.addColorStop(0,'#e4d6bd');gr.addColorStop(.55,'#d3c3a6');gr.addColorStop(1,'#b3a284');g.fillStyle=gr;g.fillRect(0,0,1200,700);
   gr=g.createLinearGradient(0,0,0,700);gr.addColorStop(0,'rgba(0,0,0,.08)');gr.addColorStop(.3,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,1200,700);
   g.fillStyle='#f4f2ee';g.fillRect(0,0,1200,26);g.fillStyle='#e3e0da';g.fillRect(0,26,1200,6);
@@ -284,11 +305,13 @@ function sampleRoom(){const c=document.createElement('canvas');c.width=1200;c.he
   g.fillStyle='#b78a3e';g.beginPath();g.roundRect(700,250,280,140,6);g.fill();g.fillStyle='#e7dfcf';g.fillRect(716,266,248,108);
   g.fillStyle='#7d8f80';g.beginPath();g.moveTo(716,374);g.lineTo(800,300);g.lineTo(860,350);g.lineTo(910,320);g.lineTo(964,374);g.fill();
   const d=g.getImageData(0,0,1200,660),p=d.data;for(let i=0;i<p.length;i+=4){const n=(Math.random()-.5)*7;p[i]+=n;p[i+1]+=n;p[i+2]+=n}g.putImageData(d,0,0);
-  useImage(c);setColor(hex,name);fill(500,90);fill(1150,300);undoStack=[];$('#undo').disabled=true;
-  setStatus('Sample room. Load your own photo below, then tap a wall.')}
+  if(!await useImage(c,'Loading sample room…'))return;c.width=c.height=1;setColor(hex,name);fill(500,90);fill(1150,300);undoStack=[];$('#undo').disabled=true;
+  setStatus(camMsg||'Sample room. Load your own photo below, then tap a wall.')}
 const RR=CanvasRenderingContext2D.prototype;if(!RR.roundRect)RR.roundRect=function(x,y,w,h,r){r=Math.min(r,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
-drawDecks();setColor('#6F8296','Slate Blue');try{sampleRoom()}catch(err){$('#empty').innerHTML='<b>Take or choose a photo to start.</b>'}
-if(sg('wt-cam')){ss('wt-cam');setStatus('The page restarted while the camera was open (your phone ran low on memory). Take the picture with your camera app first, then use Choose photo.')}
+const camMsg=sg('wt-cam')?'The page restarted while the camera was open (your phone ran low on memory). Take the picture with your camera app first, then use Choose photo.':'';ss('wt-cam');
+drawDecks();setColor('#6F8296','Slate Blue');setStatus(camMsg||'Loading sample room…');
+const noSample=err=>{$('#empty').innerHTML='<b>Take or choose a photo to start.</b>';setStatus(camMsg||'Take or choose a photo to start.'+(err?' (Sample room failed: '+(err.message||err)+')':''))};
+requestAnimationFrame(()=>setTimeout(()=>{if(src)return;try{sampleRoom().catch(noSample)}catch(err){noSample(err)}},0));
 }
 </script>
 </body>
